@@ -121,6 +121,14 @@ requireMarker(
   "REPAIR_SCORE_MODELS=1 npm run audit:all-markets-data"
 );
 
+const jpxAuditPath = "scripts/audit-phase2-market-master.ts";
+const jpxAudit = read(jpxAuditPath);
+for (const marker of [
+  "awaitJpxSyncQuiescence",
+  'status", "running"',
+  "Date.now() >= deadline",
+]) requireMarker(jpxAuditPath, jpxAudit, marker);
+
 const nightlyPath = ".github/workflows/all-markets-nightly.yml";
 const nightly = read(nightlyPath);
 requireMarker(

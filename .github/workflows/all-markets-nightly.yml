@@ -19,6 +19,7 @@ on:
       - "scripts/audit-phase8.ts"
       - "app/company/[ticker]/page.tsx"
       - "scripts/audit-seo.ts"
+      - "scripts/audit-phase2-market-master.ts"
 
 permissions:
   contents: read
