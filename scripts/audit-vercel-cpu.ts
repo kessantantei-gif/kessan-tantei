@@ -15,6 +15,18 @@ function forbidText(file: string, text: string) {
   if (read(file).includes(text)) failures.push(`${file}: forbidden ${text}`);
 }
 
+// The December 2026 outage policy is part of the release contract, not
+// merely a conversational preference or an unverified memory.
+requireText(
+  "docs/operations/free-tier-uptime-rule.md",
+  "絶対ルール：Vercel HobbyのCPU無料枠超過による停止を再発させない"
+);
+requireText("scripts/sync-daily-news.ts", "fetch_news_retry_tickers");
+requireText("scripts/sync-daily-news.ts", "if (totals.failed > 0)");
+requireText("scripts/download-edinet.ts", "AbortSignal.timeout(30000)");
+requireText("scripts/sync-tdnet-quarterly.ts", "classifyTdnetTitle(title, xbrl?.href ?? null)");
+requireText(".github/workflows/site-uptime.yml", "production-uptime-guard");
+
 const vercelConfig = JSON.parse(read("vercel.json")) as { crons?: unknown[] };
 if (Array.isArray(vercelConfig.crons) && vercelConfig.crons.length > 0) {
   failures.push("vercel.json: Vercel Cron must remain disabled; scheduled refresh runs in GitHub Actions");
