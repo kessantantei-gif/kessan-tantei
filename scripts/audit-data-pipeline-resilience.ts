@@ -121,6 +121,18 @@ requireMarker(
   "REPAIR_SCORE_MODELS=1 npm run audit:all-markets-data"
 );
 
+// News ingestion must never silently lose a full batch when a provider
+// returns HTTP 429/503. An independently sourced RSS fallback is required.
+const newsFeedPath = "lib/news-ingestion.ts";
+const newsFeed = read(newsFeedPath);
+for (const marker of [
+  "googleNewsRateLimited",
+  "normalizeBingNewsLink",
+  "Bing News",
+  "format=rss",
+  "invalid RSS XML",
+]) requireMarker(newsFeedPath, newsFeed, marker);
+
 const jpxAuditPath = "scripts/audit-phase2-market-master.ts";
 const jpxAudit = read(jpxAuditPath);
 for (const marker of [
