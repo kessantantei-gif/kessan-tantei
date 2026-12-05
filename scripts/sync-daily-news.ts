@@ -79,13 +79,14 @@ async function processWithConcurrency<T>(
 async function main() {
   const companies = await loadAllListedCompanies();
   const batchSize = Math.max(1, Number(process.env.NEWS_CRON_BATCH_SIZE || 40));
+  const retryBatchSize = Math.min(80, Math.max(1, Number(process.env.NEWS_CRON_RETRY_BATCH_SIZE || 40)));
   const concurrency = Math.max(1, Number(process.env.NEWS_CRON_CONCURRENCY || 8));
   const perCompany = Math.max(1, Number(process.env.NEWS_CRON_PER_COMPANY || 3));
   const offset = await getNextOffset(companies.length);
   const retryTickers = await getRetryTickers();
   const companyMap = new Map(companies.map((company) => [company.ticker, company]));
   const retryTargets = retryTickers
-    .slice(0, batchSize)
+    .slice(0, retryBatchSize)
     .map((ticker) => companyMap.get(ticker))
     .filter((company): company is (typeof companies)[number] => Boolean(company));
   const freshTargets = companies.slice(offset, offset + batchSize);
