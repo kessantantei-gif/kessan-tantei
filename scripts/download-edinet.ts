@@ -110,11 +110,26 @@ async function downloadEdinet() {
       fs.writeFileSync(lastRequestPath, String(Date.now()));
       if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
 
-      const response = await fetch(url, {
-        headers: { "user-agent": "kessan-tantei-edinet-downloader/4.0" },
-      });
+      let response: Response;
+      let buffer: Buffer;
+      try {
+        response = await fetch(url, {
+          headers: { "user-agent": "kessan-tantei-edinet-downloader/4.0" },
+          signal: AbortSignal.timeout(30000),
+        });
+        buffer = Buffer.from(await response.arrayBuffer());
+      } catch (error) {
+        // Network errors used to escape the whole retry loop on the first
+        // attempt, leaving annual filings missing until manual intervention.
+        if (attempt === MAX_RETRIES) throw error;
+        const waitMs = Math.min(30000, 5000 * attempt);
+        fs.writeFileSync(cooldownPath, String(Date.now() + waitMs));
+        console.warn(
+          `EDINET通信失敗 ${docID} (${attempt}/${MAX_RETRIES}): ${error instanceof Error ? error.message : String(error)}。再試行します。`
+        );
+        continue;
+      }
       const contentType = response.headers.get("content-type") || "";
-      const buffer = Buffer.from(await response.arrayBuffer());
 
       const isZip =
         response.ok &&
