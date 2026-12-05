@@ -38,7 +38,7 @@ jobs:
       EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}
       NEWS_CRON_BATCH_SIZE: "40"
       NEWS_CRON_RETRY_BATCH_SIZE: "80"
-      NEWS_CRON_CONCURRENCY: "8"
+      NEWS_CRON_CONCURRENCY: "3"
       NEWS_CRON_PER_COMPANY: "3"
 
     steps:
