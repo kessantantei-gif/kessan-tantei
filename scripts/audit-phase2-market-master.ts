@@ -56,7 +56,32 @@ async function loadPaged<T>(
   return rows;
 }
 
+// Nightly completion and EDINET backfill both update the JPX master.
+// Never audit a half-written master or downgrade a "running" import to success.
+// Wait only a bounded period; a hung/failed import must still fail the audit.
+async function awaitJpxSyncQuiescence(): Promise<void> {
+  const deadline = Date.now() + 5 * 60 * 1000;
+  while (true) {
+    const { data, error } = await supabase
+      .from("data_import_runs")
+      .select("id, created_at")
+      .eq("import_type", "jpx_market_master")
+      .eq("status", "running")
+      .gte("created_at", new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (error) throw new Error(`実行中JPX同期の確認に失敗: ${error.message}`);
+    if ((data ?? []).length === 0) return;
+    if (Date.now() >= deadline) {
+      throw new Error(`JPX同期が5分間実行中のままです: ${(data ?? []).map((run) => run.id).join(", ")}`);
+    }
+    console.log(`JPX同期${(data ?? []).length}件の完了を待機し、厳格な市場マスタ監査を再開します`);
+    await new Promise((resolve) => setTimeout(resolve, 15_000));
+  }
+}
+
 async function main() {
+  await awaitJpxSyncQuiescence();
   const [companies, currentMemberships] = await Promise.all([
     loadPaged<Company>(
       "all_market_companies",
@@ -111,6 +136,9 @@ async function main() {
     (company) => currentMembershipByCompany.get(company.id) !== company.market_segment
   );
 
+  // A concurrent sync may have started during the paged read. Recheck before
+  // accepting the snapshot; never silently approve a mid-update data set.
+  await awaitJpxSyncQuiescence();
   const { data: latestRun, error: runError } = await supabase
     .from("data_import_runs")
     .select("id, status, total_count, success_count, failure_count, finished_at, metadata, error_summary")
