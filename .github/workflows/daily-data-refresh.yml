@@ -20,8 +20,9 @@ permissions:
   statuses: write
 
 concurrency:
-  group: daily-data-refresh
-  cancel-in-progress: true
+  # Protect TDnet/quarterly database writes and queued news retries across jobs.
+  group: tdnet-quarterly-ingestion-v2
+  cancel-in-progress: false
 
 jobs:
   refresh:
@@ -32,6 +33,7 @@ jobs:
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}
       NEWS_CRON_BATCH_SIZE: "40"
+      NEWS_CRON_RETRY_BATCH_SIZE: "80"
       NEWS_CRON_CONCURRENCY: "8"
       NEWS_CRON_PER_COMPANY: "3"
 
