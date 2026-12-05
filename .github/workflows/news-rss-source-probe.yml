@@ -1,0 +1,25 @@
+name: News RSS Source Probe
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "lib/news-ingestion.ts"
+      - "scripts/check-news-rss-source.mjs"
+      - ".github/workflows/news-rss-source-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate independent RSS endpoint from GitHub Actions IP
+        run: node scripts/check-news-rss-source.mjs
