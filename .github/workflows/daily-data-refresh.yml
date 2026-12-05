@@ -10,6 +10,8 @@ on:
     paths:
       - ".github/workflows/daily-data-refresh.yml"
       - "scripts/sync-daily-news.ts"
+      - "scripts/seed-news-recovery-20261205.ts"
+      - "lib/news-ingestion.ts"
       - "scripts/sync-daily-edinet.ts"
       - "scripts/run-tdnet-quarterly-safe-v2.ts"
       - "lib/edinet-api-client.ts"
@@ -20,8 +22,10 @@ permissions:
   statuses: write
 
 concurrency:
-  # Protect TDnet/quarterly database writes and queued news retries across jobs.
-  group: tdnet-quarterly-ingestion-v2
+  # Use a dedicated group: GitHub Actions can replace an older pending run
+  # within a concurrency group, even with cancel-in-progress: false.
+  # Sharing the TDnet quarterly group would silently drop backfill runs.
+  group: daily-data-refresh
   cancel-in-progress: false
 
 jobs:
@@ -96,6 +100,11 @@ jobs:
         continue-on-error: true
         run: npx tsx scripts/sync-daily-edinet.ts "${{ steps.refresh_date.outputs.date }}"
 
+      - name: Seed missing November news only once, with durable resume marker
+        id: seed_news
+        continue-on-error: true
+        run: npx tsx scripts/seed-news-recovery-20261205.ts
+
       - name: Sync company news
         id: news
         continue-on-error: true
@@ -108,6 +117,7 @@ jobs:
           echo "Refresh date: ${{ steps.refresh_date.outputs.date }}"
           echo "TDnet:  ${{ steps.tdnet.outcome }}"
           echo "EDINET: ${{ steps.edinet.outcome }}"
+          echo "News recovery seed: ${{ steps.seed_news.outcome }}"
           echo "News:   ${{ steps.news.outcome }}"
 
       - name: Publish final refresh status
@@ -119,6 +129,7 @@ jobs:
           target_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           if [ "${{ steps.tdnet.outcome }}" = "success" ] && \
              [ "${{ steps.edinet.outcome }}" = "success" ] && \
+             [ "${{ steps.seed_news.outcome }}" = "success" ] && \
              [ "${{ steps.news.outcome }}" = "success" ]; then
             state="success"
             description="TDnet / EDINET / news refresh passed"
@@ -146,6 +157,7 @@ jobs:
         run: |
           if [ "${{ steps.tdnet.outcome }}" != "success" ] || \
              [ "${{ steps.edinet.outcome }}" != "success" ] || \
+             [ "${{ steps.seed_news.outcome }}" != "success" ] || \
              [ "${{ steps.news.outcome }}" != "success" ]; then
             exit 1
           fi
