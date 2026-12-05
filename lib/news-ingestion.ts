@@ -96,7 +96,14 @@ export async function processCompanyNews(
   const result: NewsProcessResult = { inserted: 0, skipped: 0, blocked: 0, failed: 0 };
 
   try {
-    const items = await fetchRSS(company);
+    let items: RssItem[];
+    try {
+      items = await fetchRSS(company);
+    } catch (error) {
+      console.warn(`ニュースRSS再試行 ${company.ticker}: ${error instanceof Error ? error.message : String(error)}`);
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      items = await fetchRSS(company);
+    }
     let insertedForCompany = 0;
 
     for (const item of items.slice(0, Math.max(8, perCompany * 8))) {
@@ -125,6 +132,7 @@ export async function processCompanyNews(
         .limit(1);
 
       if (existingError) {
+        console.error(`ニュース重複照合失敗 ${company.ticker}: ${existingError.message}`);
         result.failed += 1;
         continue;
       }
@@ -136,6 +144,7 @@ export async function processCompanyNews(
 
       const { error } = await supabaseAdmin.from("growth_news").insert(newsItem);
       if (error) {
+        console.error(`ニュース保存失敗 ${company.ticker}: ${error.message}`);
         result.failed += 1;
       } else {
         result.inserted += 1;
@@ -144,7 +153,8 @@ export async function processCompanyNews(
 
       if (insertedForCompany >= perCompany) break;
     }
-  } catch {
+  } catch (error) {
+    console.error(`ニュース取得失敗 ${company.ticker}: ${error instanceof Error ? error.message : String(error)}`);
     result.failed += 1;
   }
 

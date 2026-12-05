@@ -6,6 +6,7 @@ const criticalWorkflows = [
   "all-markets-backfill.yml",
   "tdnet-backfill.yml",
   "quarterly-disclosures.yml",
+  "site-uptime.yml",
 ];
 
 function fail(message: string): never {

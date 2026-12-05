@@ -65,6 +65,7 @@ jobs:
             "all-markets-backfill.yml"
             "tdnet-backfill.yml"
             "quarterly-disclosures.yml"
+            "site-uptime.yml"
           )
 
           for workflow in "${workflows[@]}"; do

@@ -9,6 +9,7 @@ on:
       - "scripts/sync-jpx-all-markets.ts"
       - "scripts/backfill-all-markets-edinet.ts"
       - "scripts/run-edinet-backfill-safe.ts"
+      - "scripts/download-edinet.ts"
       - "lib/jpx-list-source.ts"
       - "lib/edinet-api-client.ts"
       - "scripts/audit-external-data-sources.ts"

@@ -47,9 +47,14 @@ const loadCompanyPublicCore = unstable_cache(
         .eq("listing_status", "listed")
         .maybeSingle(),
     ]);
-    if (analysisResult.error || masterResult.error) {
+    // Keep transient database failures distinct from genuine missing listings.
+    // SEO's strict indexability audit must see both error paths, even when
+    // shared public data comes from unstable_cache.
+    const analysisError = analysisResult.error;
+    const masterError = masterResult.error;
+    if (analysisError || masterError) {
       throw new Error(
-        `企業ページデータ取得失敗 (${ticker}): ${analysisResult.error?.message ?? masterResult.error?.message}`
+        `企業ページデータ取得失敗 (${ticker}): ${analysisError?.message ?? masterError?.message}`
       );
     }
     return { analysis: analysisResult.data, master: masterResult.data };

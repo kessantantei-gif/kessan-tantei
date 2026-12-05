@@ -1,0 +1,83 @@
+name: Production Uptime Guard
+
+on:
+  schedule:
+    - cron: "17 */4 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/site-uptime.yml"
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: production-uptime-guard
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check the production home and static robots endpoint
+        id: check
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -euo pipefail
+          for path in "/" "/robots.txt"; do
+            url="https://kessan-tantei.jp${path}"
+            body="$(mktemp)"
+            code="$(curl -L --silent --show-error --max-time 25 --retry 1 --retry-delay 2 -o "$body" -w '%{http_code}' "$url" || true)"
+            echo "PROD_HTTP ${code} ${url}"
+            if [[ "${code}" != "200" ]]; then
+              echo "::error::Production endpoint is not available: ${url} HTTP ${code}"
+              exit 1
+            fi
+            if grep -Eqi 'DEPLOYMENT_DISABLED|Account has been paused|Vercel Authentication' "$body"; then
+              echo "::error::Production returned Vercel suspension/authentication content: ${url}"
+              exit 1
+            fi
+          done
+
+      - name: Record an actionable incident if production is unavailable
+        if: steps.check.outcome == 'failure'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = "決算探偵：本番サイト停止検知";
+            const { owner, repo } = context.repo;
+            const { data: issues } = await github.rest.issues.listForRepo({ owner, repo, state: "open", per_page: 100 });
+            const body = [
+              "定期確認で決算探偵の本番サイトにアクセスできません。",
+              "- https://kessan-tantei.jp",
+              `- Run: https://github.com/${owner}/${repo}/actions/runs/${context.runId}`,
+              "- 有料アップグレードや監査の無効化をせず、停止理由と無料枠を確認してください。",
+            ].join("\n");
+            const existing = issues.find((issue) => issue.title === title);
+            if (existing) await github.rest.issues.createComment({ owner, repo, issue_number: existing.number, body });
+            else await github.rest.issues.create({ owner, repo, title, body });
+
+      - name: Close incident only after the production checks recover
+        if: steps.check.outcome == 'success'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = "決算探偵：本番サイト停止検知";
+            const { owner, repo } = context.repo;
+            const { data: issues } = await github.rest.issues.listForRepo({ owner, repo, state: "open", per_page: 100 });
+            const existing = issues.find((issue) => issue.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner, repo, issue_number: existing.number,
+                body: `本番の / と /robots.txt がHTTP 200を返しました。Run: https://github.com/${owner}/${repo}/actions/runs/${context.runId}`,
+              });
+              await github.rest.issues.update({ owner, repo, issue_number: existing.number, state: "closed" });
+            }
+
+      - name: Keep the workflow red for a real outage
+        if: steps.check.outcome == 'failure'
+        run: exit 1
