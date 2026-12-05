@@ -39,31 +39,88 @@ function summarize(title: string) {
   return title.length > 120 ? `${title.slice(0, 120)}...` : title;
 }
 
-async function fetchRSS(company: ListedCompany) {
-  const keyword = `"${company.company_name}" ${company.ticker}`;
-  const query = `${keyword} 決算 OR 開示 OR IR OR 業績 OR 提携 OR 新サービス OR 上方修正 -掲示板 -株価予想 -口コミ`;
-  const url = `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=ja&gl=JP&ceid=JP:ja`;
+// Google News has returned HTTP 503/429 to GitHub-hosted runners, including
+// 120/120 failures on 2026-12-05. Keep a no-fee independent RSS fallback.
+// This is a process-local breaker: the next daily run retries Google again.
+let googleNewsRateLimited = false;
 
+export function normalizeBingNewsLink(raw: string): string {
+  try {
+    const url = new URL(raw);
+    if (
+      (url.hostname === "bing.com" || url.hostname.endsWith(".bing.com")) &&
+      url.pathname.toLowerCase().includes("/news/apiclick")
+    ) {
+      const original = url.searchParams.get("url");
+      if (original && /^https?:\/\//i.test(original)) return new URL(original).toString();
+    }
+    return /^https?:$/.test(url.protocol) ? url.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
+async function readRssFeed(
+  url: string,
+  ticker: string,
+  provider: "Google News" | "Bing News"
+): Promise<RssItem[]> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);
-
   try {
     const response = await fetch(url, {
-      headers: { "User-Agent": "kessan-tantei-news-bot/2.0" },
+      headers: {
+        "User-Agent": "kessan-tantei-news-bot/2.1",
+        Accept: "application/rss+xml, application/xml, text/xml",
+      },
       cache: "no-store",
       signal: controller.signal,
     });
-
     if (!response.ok) {
-      throw new Error(`RSS ${response.status}: ${company.ticker}`);
+      if (provider === "Google News" && [429, 503].includes(response.status)) {
+        googleNewsRateLimited = true;
+      }
+      throw new Error(`${provider} RSS ${response.status}: ${ticker}`);
     }
 
     const xml = await response.text();
     const parsed = parser.parse(xml);
-    return normalizeItems(parsed.rss?.channel?.item);
+    const channel = parsed?.rss?.channel;
+    if (!channel || typeof channel !== "object") {
+      throw new Error(`${provider} returned invalid RSS XML for ${ticker}`);
+    }
+    const items = normalizeItems(channel.item);
+    return items.map((item) => ({
+      ...item,
+      link: item.link
+        ? provider === "Bing News"
+          ? normalizeBingNewsLink(item.link)
+          : item.link
+        : undefined,
+      source: item.source ?? provider,
+    }));
   } finally {
     clearTimeout(timer);
   }
+}
+
+async function fetchRSS(company: ListedCompany) {
+  const keyword = `"${company.company_name}" ${company.ticker}`;
+  const query = `${keyword} 決算 OR 開示 OR IR OR 業績 OR 提携 OR 新サービス OR 上方修正 -掲示板 -株価予想 -口コミ`;
+  const encodedQuery = encodeURIComponent(query);
+  const googleUrl = `https://news.google.com/rss/search?q=${encodedQuery}&hl=ja&gl=JP&ceid=JP:ja`;
+  const bingUrl = `https://www.bing.com/news/search?q=${encodedQuery}&format=rss&setlang=ja-JP`;
+
+  if (!googleNewsRateLimited) {
+    try {
+      return await readRssFeed(googleUrl, company.ticker, "Google News");
+    } catch (error) {
+      // Do not hide the primary-source error. If the alternate provider also
+      // fails, the caller records a failed ticker for later retry.
+      console.warn(`Google News代替取得 ${company.ticker}: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  return readRssFeed(bingUrl, company.ticker, "Bing News");
 }
 
 export async function loadAllListedCompanies(): Promise<ListedCompany[]> {
