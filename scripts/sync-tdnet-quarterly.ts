@@ -4,6 +4,7 @@ dotenv.config({ path: ".env.local" });
 import AdmZip from "adm-zip";
 import { XMLParser } from "fast-xml-parser";
 import { supabaseAdmin } from "../lib/supabase";
+import { classifyTdnetTitle } from "../lib/tdnet-document-title";
 
 const DEFAULT_LIST_TEMPLATE =
   "https://www.release.tdnet.info/inbs/I_list_001_{yyyymmdd}.html";
@@ -88,41 +89,12 @@ function normalizeTicker(value: string) {
   return match?.[1]?.toUpperCase() ?? "";
 }
 
-function classifyTitle(title: string): Pick<DisclosureCandidate, "documentType" | "quarter" | "isCorrection"> {
-  const normalized = title.normalize("NFKC");
-  const isCorrection = /訂正|修正/.test(normalized);
-
-  if (/配当予想/.test(normalized)) {
-    return { documentType: "dividend_revision", quarter: null, isCorrection };
-  }
-  if (/業績予想/.test(normalized) && /修正/.test(normalized)) {
-    return { documentType: "forecast_revision", quarter: null, isCorrection };
-  }
-  if (!/決算短信/.test(normalized)) {
-    return { documentType: "other", quarter: null, isCorrection };
-  }
-
-  if (/第1四半期|第１四半期|1Q|１Q/i.test(normalized)) {
-    return { documentType: isCorrection ? "correction" : "q1_earnings", quarter: 1, isCorrection };
-  }
-  if (/第2四半期|第２四半期|中間期|中間決算|2Q|２Q/i.test(normalized)) {
-    return { documentType: isCorrection ? "correction" : "q2_earnings", quarter: 2, isCorrection };
-  }
-  if (/第3四半期|第３四半期|3Q|３Q/i.test(normalized)) {
-    return { documentType: isCorrection ? "correction" : "q3_earnings", quarter: 3, isCorrection };
-  }
-  return { documentType: isCorrection ? "correction" : "annual_earnings", quarter: 4, isCorrection };
-}
-
 function parseCandidates(html: string, sourceUrl: string, date: string): DisclosureCandidate[] {
   const rows = [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map((match) => match[1]);
   const candidates: DisclosureCandidate[] = [];
 
   for (const row of rows) {
     const text = cleanText(row);
-    const classification = classifyTitle(text);
-    if (classification.documentType === "other") continue;
-
     const ticker = normalizeTicker(text);
     if (!ticker) continue;
 
@@ -136,6 +108,11 @@ function parseCandidates(html: string, sourceUrl: string, date: string): Disclos
     const title = anchors
       .map((anchor) => anchor.text)
       .find((anchorText) => /決算短信|業績予想|配当予想/.test(anchorText)) || text;
+    // Classify the exact linked disclosure title using the same source of
+    // truth as the guarded checker. Classifying the full table row disagreed
+    // with the guard and left valid company disclosures unsaved.
+    const classification = classifyTdnetTitle(title, xbrl?.href ?? null);
+    if (classification.documentType === "other") continue;
     const sourceDocumentId =
       (pdf?.href ?? xbrl?.href ?? "").match(/([0-9]{16,})/)?.[1] ??
       Buffer.from(`${ticker}:${date}:${title}`).toString("base64url").slice(0, 48);
