@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_cache } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase";
 import RankingCard, { type RankingCompany } from "@/components/RankingCard";
 import CompanySearch from "@/components/company-search";
@@ -74,7 +75,7 @@ function focusToneClasses(tone: FocusGroup["tone"]) {
   return "border-red-400/20 bg-red-500/10 text-red-200";
 }
 
-async function loadCompanies() {
+async function loadCompaniesUncached() {
   const companies = await loadAllSupabaseRows<RankingCompany>(
     "グロース市場ホーム会社取得失敗",
     (from, to) =>
@@ -92,6 +93,14 @@ async function loadCompanies() {
   return companies.filter(isActiveCompany);
 }
 
+// Cache the same public market dataset across visitors. Never include auth,
+// account plan, or user-specific search history in these shared cache entries.
+const loadCompanies = unstable_cache(
+  loadCompaniesUncached,
+  ["growth-home-companies-v1"],
+  { revalidate: 900 }
+);
+
 function chunkTickers(tickers: string[], size = 100) {
   const chunks: string[][] = [];
   for (let index = 0; index < tickers.length; index += size) {
@@ -100,7 +109,7 @@ function chunkTickers(tickers: string[], size = 100) {
   return chunks;
 }
 
-async function loadNews(growthTickers: string[]) {
+async function loadNewsUncached(growthTickers: string[]) {
   if (growthTickers.length === 0) return [];
 
   const batches = await Promise.all(
@@ -132,10 +141,21 @@ async function loadNews(growthTickers: string[]) {
     .slice(0, 3);
 }
 
+// Only news content is shared and refreshed more often than financials.
+// User-specific Pro visibility remains evaluated on *every* request.
+const loadGrowthHomeNews = unstable_cache(
+  async () => {
+    const companies = await loadCompanies();
+    return loadNewsUncached(companies.map((company) => company.ticker));
+  },
+  ["growth-home-news-v1"],
+  { revalidate: 300 }
+);
+
 export default async function HomePage() {
-  const companies = await loadCompanies();
-  const [news, isPro] = await Promise.all([
-    loadNews(companies.map((company) => company.ticker)),
+  const [companies, news, isPro] = await Promise.all([
+    loadCompanies(),
+    loadGrowthHomeNews(),
     isProUser(),
   ]);
 

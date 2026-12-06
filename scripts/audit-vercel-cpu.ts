@@ -58,6 +58,34 @@ requireText("next.config.ts", "/api/company/:ticker/ai-summary");
 requireText("next.config.ts", "s-maxage=3600");
 requireText("next.config.ts", "stale-while-revalidate=86400");
 
+// The busiest market landing pages must share their *public* work across
+// visitors, but access rights and paid/free ranking locks must stay private.
+for (const [file, markers] of [
+  ["app/growth-home.tsx", [
+    "growth-home-companies-v1",
+    "growth-home-news-v1",
+    "revalidate: 900",
+    "revalidate: 300",
+    "loadGrowthHomeNews()",
+    "isProUser()",
+  ]],
+  ["components/market-building-page.tsx", [
+    "market-landing-companies-v1",
+    "market-landing-news-v1",
+    "revalidate: 900",
+    "revalidate: 300",
+    "loadMarketCompanies(marketSlug)",
+    "loadMarketNews(marketSlug)",
+    "isProUser()",
+  ]],
+] as const) {
+  for (const marker of markers) requireText(file, marker);
+  const publicCacheRegion = read(file).split("export default async function")[0];
+  if (publicCacheRegion.includes("isProUser()")) {
+    failures.push(`${file}: user-specific Pro check must never execute inside shared caches`);
+  }
+}
+
 requireText("lib/load-ranking-companies.ts", "unstable_cache");
 requireText("lib/load-ranking-companies.ts", "ranking-companies-v2");
 
