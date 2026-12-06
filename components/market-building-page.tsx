@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { unstable_cache } from "next/cache";
 import type { MarketSlug } from "@/lib/markets";
 import { marketDefinitions } from "@/lib/markets";
 import { supabaseAdmin } from "@/lib/supabase";
@@ -74,7 +75,7 @@ function formatNewsDate(value?: string | null) {
   });
 }
 
-async function loadMarketData(marketSlug: MarketPageSlug) {
+async function loadMarketCompaniesUncached(marketSlug: MarketPageSlug) {
   const [companies, masterResult] = await Promise.all([
     loadAllSupabaseRows<RankingCompany>(
       `${marketSlug}分析データ取得失敗`,
@@ -98,6 +99,22 @@ async function loadMarketData(marketSlug: MarketPageSlug) {
     throw new Error(`${marketSlug}会社マスタ件数取得失敗: ${masterResult.error.message}`);
   }
 
+  return {
+    companies,
+    listedCount: masterResult.count ?? 0,
+  };
+}
+
+// Cache public market-wide company records, but never a user's Pro status.
+// Prime and Standard use separate keys through the marketSlug argument.
+const loadMarketCompanies = unstable_cache(
+  loadMarketCompaniesUncached,
+  ["market-landing-companies-v1"],
+  { revalidate: 900 }
+);
+
+async function loadMarketNewsUncached(marketSlug: MarketPageSlug) {
+  const { companies } = await loadMarketCompanies(marketSlug);
   const tickers = companies.map((company) => company.ticker);
   const tickerChunks: string[][] = [];
   for (let index = 0; index < tickers.length; index += 100) {
@@ -128,11 +145,23 @@ async function loadMarketData(marketSlug: MarketPageSlug) {
     })
     .slice(0, 3);
 
-  return {
-    companies,
-    listedCount: masterResult.count ?? 0,
-    news,
-  };
+  return news;
+}
+
+// Keep public news fresh independently from the more expensive company data.
+// The marketSlug parameter is part of the shared cache key.
+const loadMarketNews = unstable_cache(
+  loadMarketNewsUncached,
+  ["market-landing-news-v1"],
+  { revalidate: 300 }
+);
+
+async function loadMarketData(marketSlug: MarketPageSlug) {
+  const [companyData, news] = await Promise.all([
+    loadMarketCompanies(marketSlug),
+    loadMarketNews(marketSlug),
+  ]);
+  return { ...companyData, news };
 }
 
 export default async function MarketBuildingPage({
