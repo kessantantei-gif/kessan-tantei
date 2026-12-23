@@ -1,3 +1,5 @@
+// Install the same AsyncLocalStorage global as next start before loading matchers.
+import "next/dist/server/node-environment-baseline";
 import assert from "node:assert/strict";
 import { unstable_doesMiddlewareMatch as matches } from "next/experimental/testing/server";
 import { config } from "../proxy";
