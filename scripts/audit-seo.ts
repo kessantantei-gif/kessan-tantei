@@ -30,7 +30,9 @@ const files = {
   marketDirectory: "app/companies/[market]/[[...page]]/page.tsx",
   marketDirectoryData: "lib/market-company-directory.ts",
   marketDirectoryCallout: "components/market-directory-callout.tsx",
-  companyPage: "app/company/[ticker]/page.tsx",
+  companyPrivatePage: "app/company/[ticker]/page.tsx",
+  companyPublicPage: "app/public-view/company/[ticker]/page.tsx",
+  companyPage: "components/company-report.tsx",
   companyLayout: "app/company/[ticker]/layout.tsx",
   companyPlaceholder: "components/company-index-placeholder.tsx",
   robots: "app/robots.ts",
@@ -185,6 +187,13 @@ function auditCanonicalHosts(items: AuditItem[]) {
 }
 
 function auditCompanyIndexability(items: AuditItem[]) {
+  for (const entry of [files.companyPrivatePage, files.companyPublicPage]) {
+    requireText(items, entry, 'export { generateMetadata } from "@/components/company-report"',
+      "company", "both routes must use the audited canonical metadata");
+    requireText(items, entry, "<CompanyReport params={params}", "company",
+      "both routes must render the audited company report");
+    forbidText(items, entry, /noindex|index:\s*false/i, "company", "company route noindex");
+  }
   for (const pattern of [
     "export async function generateMetadata",
     "canonical: `/company/${ticker}`",

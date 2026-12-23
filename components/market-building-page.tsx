@@ -1,3 +1,4 @@
+import { compactLandingRow } from "@/lib/landing-financials";
 import Link from "next/link";
 import { unstable_cache } from "next/cache";
 import type { MarketSlug } from "@/lib/markets";
@@ -100,7 +101,7 @@ async function loadMarketCompaniesUncached(marketSlug: MarketPageSlug) {
   }
 
   return {
-    companies,
+    companies: companies.map(compactLandingRow),
     listedCount: masterResult.count ?? 0,
   };
 }
@@ -109,13 +110,11 @@ async function loadMarketCompaniesUncached(marketSlug: MarketPageSlug) {
 // Prime and Standard use separate keys through the marketSlug argument.
 const loadMarketCompanies = unstable_cache(
   loadMarketCompaniesUncached,
-  ["market-landing-companies-v1"],
+  ["market-landing-companies-v2"],
   { revalidate: 900 }
 );
 
-async function loadMarketNewsUncached(marketSlug: MarketPageSlug) {
-  const { companies } = await loadMarketCompanies(marketSlug);
-  const tickers = companies.map((company) => company.ticker);
+async function loadMarketNewsUncached(marketSlug: MarketPageSlug, tickers: string[]) {
   const tickerChunks: string[][] = [];
   for (let index = 0; index < tickers.length; index += 100) {
     tickerChunks.push(tickers.slice(index, index + 100));
@@ -152,28 +151,28 @@ async function loadMarketNewsUncached(marketSlug: MarketPageSlug) {
 // The marketSlug parameter is part of the shared cache key.
 const loadMarketNews = unstable_cache(
   loadMarketNewsUncached,
-  ["market-landing-news-v1"],
+  ["market-landing-news-v2"],
   { revalidate: 300 }
 );
 
 async function loadMarketData(marketSlug: MarketPageSlug) {
-  const [companyData, news] = await Promise.all([
-    loadMarketCompanies(marketSlug),
-    loadMarketNews(marketSlug),
-  ]);
+  const companyData = await loadMarketCompanies(marketSlug);
+  const news = await loadMarketNews(marketSlug, companyData.companies.map((row) => row.ticker));
   return { ...companyData, news };
 }
 
 export default async function MarketBuildingPage({
   marketSlug,
+  publicOnly = false,
 }: {
+  publicOnly?: boolean;
   marketSlug: MarketPageSlug;
 }) {
   const market = marketDefinitions[marketSlug];
   const tone = toneClasses[marketSlug];
   const [{ companies, listedCount, news }, pro] = await Promise.all([
     loadMarketData(marketSlug),
-    isProUser(),
+    publicOnly ? false : isProUser(),
   ]);
 
   const scoreTop = applyLock(
@@ -298,13 +297,13 @@ export default async function MarketBuildingPage({
           </div>
 
           <div className="mt-7 flex flex-wrap gap-3">
-            <Link
+            <Link prefetch={false}
               href={`/${marketSlug}/ranking`}
               className={`rounded-2xl px-5 py-3 font-black transition ${tone.button}`}
             >
               {market.name}ランキングを見る →
             </Link>
-            <Link
+            <Link prefetch={false}
               href="/markets#market-ranking"
               className="rounded-2xl border border-white/10 bg-white/5 px-5 py-3 font-bold text-slate-300 hover:bg-white/10 hover:text-white"
             >
@@ -322,7 +321,7 @@ export default async function MarketBuildingPage({
                 成長・キャッシュ・リスクの3方向で自動抽出しています。
               </p>
             </div>
-            <Link href={`/${marketSlug}/ranking`} className="text-sm font-bold text-yellow-200 hover:text-yellow-100">
+            <Link prefetch={false} href={`/${marketSlug}/ranking`} className="text-sm font-bold text-yellow-200 hover:text-yellow-100">
               全ランキングを見る →
             </Link>
           </div>
@@ -335,7 +334,7 @@ export default async function MarketBuildingPage({
                 <p className="mt-2 text-xs leading-6 text-slate-400">{group.description}</p>
                 <div className="mt-4 space-y-2">
                   {group.companies.map((company, index) => (
-                    <Link
+                    <Link prefetch={false}
                       key={company.ticker}
                       href={`/company/${company.ticker}`}
                       className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 p-3 text-sm transition hover:bg-white/10"
@@ -398,7 +397,7 @@ export default async function MarketBuildingPage({
               <p className={`text-xs font-black tracking-[0.28em] ${tone.eyebrow}`}>LATEST NEWS</p>
               <h2 className="mt-2 text-2xl font-black">{market.name}の最新ニュース</h2>
             </div>
-            <Link href={`/news?market=${marketSlug}`} className="text-sm font-bold text-slate-300 hover:text-white">
+            <Link prefetch={false} href={`/news?market=${marketSlug}`} className="text-sm font-bold text-slate-300 hover:text-white">
               もっと見る →
             </Link>
           </div>

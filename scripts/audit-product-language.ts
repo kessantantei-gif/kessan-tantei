@@ -4,6 +4,10 @@ import path from "node:path";
 const publicProductFiles = [
   "app/layout.tsx",
   "app/company/[ticker]/page.tsx",
+  "app/public-view/company/[ticker]/page.tsx",
+  "components/company-report.tsx",
+  "components/public-company-board.tsx",
+  "components/growth-ranking-page.tsx",
   "app/growth-home.tsx",
   "app/ranking/page.tsx",
   "app/latest-earnings/page.tsx",
@@ -52,7 +56,7 @@ const forbiddenVisiblePhrases = [
 
 const requiredByFile: Record<string, readonly string[]> = {
   "app/layout.tsx": ["CompanyAiSummaryInjector"],
-  "app/company/[ticker]/page.tsx": [
+  "components/company-report.tsx": [
     "FINANCIAL SIGNALS / OFFICIAL DISCLOSURES",
     "決算探偵 判定",
     "警戒シグナル",

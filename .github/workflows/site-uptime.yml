@@ -4,6 +4,7 @@ on:
   schedule:
     - cron: "17 */4 * * *"
   workflow_dispatch:
+  deployment_status:
   push:
     branches: [main]
     paths:
@@ -19,6 +20,10 @@ concurrency:
 
 jobs:
   verify:
+    if: >-
+      github.event_name != 'deployment_status' ||
+      (github.event.deployment_status.state == 'success' &&
+       github.event.deployment.environment == 'Production')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -81,3 +86,39 @@ jobs:
       - name: Keep the workflow red for a real outage
         if: steps.check.outcome == 'failure'
         run: exit 1
+
+      # This runs on the real canonical domain, never on a preview. Keep the
+      # reachability check and the cache check distinct. A cache miss is not
+      # a site outage. Two reads, plus at most one stale refresh, per URL.
+      - name: Check anonymous production cache after release and on schedule
+        if: steps.check.outcome == 'success' && github.event_name != 'push'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for path in "/" "/company/7203" "/prime/ranking?type=score"; do
+            headers="$(mktemp)"
+            body="$(mktemp)"
+            for attempt in 1 2 3; do
+              code="$(curl -sS --max-time 35 -D "$headers" -o "$body" -w '%{http_code}' "https://kessan-tantei.jp$path")"
+              hit="$(awk 'tolower($1)=="x-vercel-cache:" {print toupper($2)}' "$headers" | tr -d '\r')"
+              echo "PUBLIC_CACHE $path HTTP=$code attempt=$attempt cache=$hit"
+              [[ "$code" == "200" ]]
+              if grep -Eqi 'DEPLOYMENT_DISABLED|Account has been paused|Vercel Authentication|id="__next_error__"' "$body"; then
+                echo "::error::Production did not render the public page"
+                exit 1
+              fi
+              if [[ "$path" == "/company/7203" ]]; then
+                grep -q 'FINANCIAL SIGNALS / OFFICIAL DISCLOSURES' "$body"
+              elif [[ "$path" == "/prime/ranking?type=score" ]]; then
+                grep -q '財務スコアランキング' "$body"
+              else
+                grep -q 'GROWTH MARKET / FINANCIAL SIGNALS' "$body"
+              fi
+              if [[ "$hit" == "HIT" ]]; then break; fi
+              if [[ "$attempt" -lt 3 ]]; then sleep 5; fi
+            done
+            if [[ "$hit" != "HIT" ]]; then
+              echo "::error::Public cache regression on $path. Check Vercel CPU usage immediately."
+              exit 1
+            fi
+          done

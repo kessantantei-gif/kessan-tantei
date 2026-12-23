@@ -148,14 +148,12 @@ function computedGrossMargin(company: RankingCompany) {
 }
 
 function computedRankingValue(company: RankingCompany, definition: RankingDefinition) {
-  const revenueGrowth = computedRevenueGrowth(company);
-
   if (
     definition.slug === "revenue-growth" ||
     definition.slug === "high-growth" ||
     definition.slug === "profitable-high-growth"
   ) {
-    return revenueGrowth;
+    return computedRevenueGrowth(company);
   }
 
   if (definition.slug === "gross-margin") {
@@ -179,6 +177,7 @@ function computedRankingValue(company: RankingCompany, definition: RankingDefini
   }
 
   if (definition.slug === "rule-of-40" || definition.slug === "rule40-excellent") {
+    const revenueGrowth = computedRevenueGrowth(company);
     const operatingMargin = computedOperatingMargin(company);
     return revenueGrowth !== null && operatingMargin !== null
       ? revenueGrowth + operatingMargin
@@ -219,21 +218,48 @@ function passesComputedInclude(company: RankingCompany, definition: RankingDefin
   return definition.include?.(company) ?? true;
 }
 
+function eligibleValue(company: RankingCompany, definition: RankingDefinition) {
+  if (company.risk_level === "EXCLUDED" || isRankingExcludedByDataQuality(company.ticker)) {
+    return null;
+  }
+  const value = computedRankingValue(company, definition);
+  if (value === null || !Number.isFinite(value)) return null;
+  return passesComputedInclude(company, definition, value) ? value : null;
+}
+
+export function hasRankingCompanies(companies: RankingCompany[], definition: RankingDefinition) {
+  return companies.some((company) => eligibleValue(company, definition) !== null);
+}
+
+// Stable top-k selection for the public market cards. A tie preserves the
+// source ticker order, exactly like the stable sort in rankCompanies.
+export function previewRanking(
+  companies: RankingCompany[], definition: RankingDefinition, limit: number
+) {
+  const rows: { company: Pick<RankingCompany, "ticker" | "company_name">; value: number }[] = [];
+  let count = 0;
+  for (const company of companies) {
+    const value = eligibleValue(company, definition);
+    if (value === null) continue;
+    count++;
+    const better = rows.findIndex((row) =>
+      definition.direction === "desc" ? value > row.value : value < row.value
+    );
+    if (better < 0 && rows.length >= limit) continue;
+    const { ticker, company_name } = company;
+    rows.splice(better < 0 ? rows.length : better, 0, { company: { ticker, company_name }, value });
+    if (rows.length > limit) rows.pop();
+  }
+  return { rows, count };
+}
+
 export function rankCompanies(
   companies: RankingCompany[],
   definition: RankingDefinition
 ): RankedCompany[] {
   return companies
-    .filter(
-      (company) =>
-        company.risk_level !== "EXCLUDED" &&
-        !isRankingExcludedByDataQuality(company.ticker)
-    )
-    .map((company) => ({ company, value: computedRankingValue(company, definition) }))
-    .filter((item): item is { company: RankingCompany; value: number } =>
-      item.value !== null && Number.isFinite(item.value)
-    )
-    .filter((item) => passesComputedInclude(item.company, definition, item.value))
+    .map((company) => ({ company, value: eligibleValue(company, definition) }))
+    .filter((item): item is { company: RankingCompany; value: number } => item.value !== null)
     .sort((a, b) =>
       definition.direction === "desc" ? b.value - a.value : a.value - b.value
     )
