@@ -12,7 +12,9 @@ const matchesProxy = (url: string, headers: Record<string, string> = {}) =>
 
 for (const path of routes) {
   assert.equal(matchesProxy(path), false, "anonymous proxy cost: " + path);
-  assert.equal(matchesProxy(path, { cookie: "session-test=1" }), true, "cookie: " + path);
+  // The Next test adapter builds the cookie header from the cookies map.
+  assert.equal(matches({ config, url: "https://kessan-tantei.jp" + path,
+    cookies: { "session-test": "1" } }), true, "cookie: " + path);
   assert.equal(matchesProxy(path, { authorization: "test" }), true, "authorization: " + path);
   assert.equal(matchesProxy(path, { "next-action": "test" }), true, "server action: " + path);
 }
