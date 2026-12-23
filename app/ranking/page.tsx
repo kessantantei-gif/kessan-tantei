@@ -4,10 +4,9 @@ import {
   rankingCategories,
   rankingDefinitions,
 } from "@/lib/rankings/definitions";
-import { rankCompanies } from "@/lib/rankings/engine";
+import { hasRankingCompanies } from "@/lib/rankings/engine";
 import type {
   RankingCategory,
-  RankingCompany,
   RankingDefinition,
 } from "@/lib/rankings/types";
 import { loadRankingCompanies } from "@/lib/load-ranking-companies";
@@ -35,7 +34,7 @@ const COMPARISON_REQUIRED_SLUGS = new Set([
   "ocf-improvement",
 ]);
 
-export const dynamic = "force-dynamic";
+export const revalidate = 1800;
 
 export const metadata: Metadata = {
   title,
@@ -69,13 +68,6 @@ function shouldKeepEmptyRanking(ranking: RankingDefinition) {
   return COMPARISON_REQUIRED_SLUGS.has(ranking.slug);
 }
 
-function getVisibleRankings(companies: RankingCompany[]) {
-  return rankingDefinitions.filter((ranking) => {
-    const hasCompanies = rankCompanies(companies, ranking).length > 0;
-    return hasCompanies || shouldKeepEmptyRanking(ranking);
-  });
-}
-
 function getVisibleRankingsByCategory(
   rankings: RankingDefinition[],
   categoryId: RankingCategory
@@ -85,7 +77,13 @@ function getVisibleRankingsByCategory(
 
 export default async function RankingsPage() {
   const companies = await loadRankingCompanies("growth");
-  const visibleRankings = getVisibleRankings(companies);
+  const available = new Set(
+    rankingDefinitions.filter((ranking) => hasRankingCompanies(companies, ranking))
+      .map((ranking) => ranking.slug)
+  );
+  const visibleRankings = rankingDefinitions.filter(
+    (ranking) => available.has(ranking.slug) || shouldKeepEmptyRanking(ranking)
+  );
   const visibleCategories = rankingCategories.filter(
     (category) =>
       getVisibleRankingsByCategory(visibleRankings, category.id).length > 0
@@ -186,10 +184,10 @@ export default async function RankingsPage() {
                   {rankings.map((ranking) => {
                     const isComparisonEmpty =
                       shouldKeepEmptyRanking(ranking) &&
-                      rankCompanies(companies, ranking).length === 0;
+                      !available.has(ranking.slug);
 
                     return (
-                      <Link
+                      <Link prefetch={false}
                         key={ranking.slug}
                         href={`/ranking/${ranking.slug}`}
                         className="group rounded-2xl border border-white/10 bg-black/20 p-5 transition hover:-translate-y-0.5 hover:border-green-400/40 hover:bg-green-500/10"

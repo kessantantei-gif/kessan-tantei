@@ -42,9 +42,9 @@ requireText("app/company/[ticker]/layout.tsx", "company-layout-context-v2");
 forbidText("app/company/[ticker]/layout.tsx", "loadRuntimeCompanyMasterMap");
 
 // Public SSR data may be cached, but personalized access and reactions must not be.
-requireText("app/company/[ticker]/page.tsx", "company-page-public-core-v1");
-requireText("app/company/[ticker]/page.tsx", "company-page-public-news-v1");
-requireText("app/company/[ticker]/page.tsx", "loadCompanyPublicCore(ticker)");
+requireText("components/company-report.tsx", "company-page-public-core-v1");
+requireText("components/company-report.tsx", "company-page-public-news-v1");
+requireText("components/company-report.tsx", "loadCompanyPublicCore(ticker)");
 requireText("app/company/[ticker]/page.tsx", "const { userId } = await auth()");
 
 requireText("components/company-ai-summary.tsx", "cache: \"force-cache\"");
@@ -62,20 +62,20 @@ requireText("next.config.ts", "stale-while-revalidate=86400");
 // visitors, but access rights and paid/free ranking locks must stay private.
 for (const [file, markers] of [
   ["app/growth-home.tsx", [
-    "growth-home-companies-v1",
-    "growth-home-news-v1",
+    "growth-home-companies-v2",
+    "growth-home-news-v2",
     "revalidate: 900",
     "revalidate: 300",
-    "loadGrowthHomeNews()",
+    "loadGrowthHomeNews(companies.map(",
     "isProUser()",
   ]],
   ["components/market-building-page.tsx", [
-    "market-landing-companies-v1",
-    "market-landing-news-v1",
+    "market-landing-companies-v2",
+    "market-landing-news-v2",
     "revalidate: 900",
     "revalidate: 300",
     "loadMarketCompanies(marketSlug)",
-    "loadMarketNews(marketSlug)",
+    "loadMarketNews(marketSlug, companyData.companies.map(",
     "isProUser()",
   ]],
 ] as const) {
@@ -87,7 +87,7 @@ for (const [file, markers] of [
 }
 
 requireText("lib/load-ranking-companies.ts", "unstable_cache");
-requireText("lib/load-ranking-companies.ts", "ranking-companies-v2");
+requireText("lib/load-ranking-companies.ts", "ranking-companies-v3-page");
 
 // Full-market peer comparisons must use bounded, shared caches rather than
 // downloading and decoding thousands of financial records on every request.
@@ -103,6 +103,35 @@ requireText("app/api/company/[ticker]/peer-comparison/route.ts", "stale-while-re
 requireText("app/news/page.tsx", "const loadListedCompanies = unstable_cache(");
 requireText("app/news/page.tsx", "const loadMarketTickers = unstable_cache(");
 requireText("app/news/page.tsx", 'revalidate: 1800');
+
+const guest = "app/public-view/company/[ticker]/page.tsx";
+const personal = "app/company/[ticker]/page.tsx";
+requireText(guest, "return <CompanyReport params={params} />");
+requireText(guest, "export const revalidate = 300");
+requireText(personal, 'dynamic = "force-dynamic"');
+requireText(personal, "loadViewer={loadViewer}");
+requireText(personal, "await consumeFreeAiUseIfNeeded()");
+requireText("components/company-report.tsx", "allowed: false, isPro: false");
+requireText("components/company-report.tsx", "company-statements-v1");
+for (const file of [guest, "components/company-report.tsx"]) {
+  for (const token of ["auth()", "canViewAiAnalysis(", "loadBoard(", "consumeFreeAiUseIfNeeded("]) {
+    forbidText(file, token);
+  }
+}
+forbidText("lib/company-board-data.ts", "unstable_cache");
+requireText("app/api/company/[ticker]/board/route.ts", "loadBoard(ticker, null)");
+requireText("app/api/company/[ticker]/board/route.ts", "private, no-store");
+requireText("lib/load-ranking-companies.ts", "const PAGE_SIZE = 160");
+requireText("components/market-ranking-page.tsx", "market-ranking-positions-v1");
+requireText("components/market-ranking-page.tsx", "publicOnly ? false : await isProUser()");
+requireText("components/market-ranking-page.tsx", "pro ? await loadPositions(");
+requireText("components/market-ranking-page.tsx", "previewRanking(rows, ranking, FREE_VISIBLE_S_RANK_LIMIT)");
+forbidText("components/market-ranking-page.tsx", "rankCompanies(companies, ranking).length");
+forbidText("app/ranking/page.tsx", "rankCompanies(");
+for (const file of ["components/market-ranking-page.tsx", "components/ranking-results.tsx",
+  "app/companies/[market]/[[...page]]/page.tsx"]) {
+  requireText(file, "prefetch={false}");
+}
 
 if (failures.length > 0) {
   console.error("Vercel CPU regression audit failed:\n");

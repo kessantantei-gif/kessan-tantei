@@ -98,9 +98,35 @@ export default function proxy(request: NextRequest, event: NextFetchEvent) {
   return clerk(request, event);
 }
 
+// Keep in sync with the anonymous-only rewrites in next.config.ts. API
+// authorization and every server action must still pass through Clerk.
 export const config = {
   matcher: [
-    "/((?!_next|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
-    "/(api|trpc)(.*)",
+    "/admin/:path*",
+    "/profile/:path*",
+    "/api/admin/:path*",
+    "/api/analytics/event",
+    "/api/company/:ticker/pro-analysis",
+    "/api/pro-status",
+    "/api/stripe/:path*",
+    "/trpc/:path*",
+    "/(pricing|ops|alerts|watchlist|updates|anomalies|s-rank|warnings)",
+    { source: "/:path*", has: [{ type: "header", key: "next-action" }] },
+    {
+      source: "/((?:company/[^/]+|ranking/[^/]+|prime(?:/ranking)?|standard(?:/ranking)?)?)",
+      has: [{ type: "header", key: "cookie" }],
+    },
+    {
+      source: "/((?:company/[^/]+|ranking/[^/]+|prime(?:/ranking)?|standard(?:/ranking)?)?)",
+      has: [{ type: "header", key: "authorization" }],
+    },
+    {
+      source: "/((?:company/[^/]+|ranking/[^/]+|prime(?:/ranking)?|standard(?:/ranking)?)?)",
+      has: [{ type: "query", key: "__clerk_handshake" }],
+    },
+    {
+      source: "/((?:company/[^/]+|ranking/[^/]+|prime(?:/ranking)?|standard(?:/ranking)?)?)",
+      has: [{ type: "query", key: "__clerk_ticket" }],
+    },
   ],
 };

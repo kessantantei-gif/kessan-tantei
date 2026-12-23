@@ -50,6 +50,12 @@ jobs:
       - name: Vercel CPU regression audit
         run: npm run audit:vercel-cpu
 
+      - name: Check proxy coverage and ranking equivalence
+        run: npx --no-install tsx scripts/check-public-routing.ts
+
+      - name: SEO and canonical audit
+        run: npm run audit:seo
+
       - name: Scheduled workflow safety audit
         run: npm run audit:scheduled-workflows
 
@@ -64,3 +70,6 @@ jobs:
 
       - name: Production build
         run: npm run build
+
+      - name: Confirm public cache hits and private render isolation
+        run: node scripts/check-public-render.mjs

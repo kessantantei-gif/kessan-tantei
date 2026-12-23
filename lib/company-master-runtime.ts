@@ -5,6 +5,7 @@ import {
   type IndustryTheme,
 } from "@/lib/industry-classifier";
 import {
+  getCompanyMaster,
   getCompanyMasterEntries,
   type CompanyMasterEntry,
 } from "@/lib/company-master";
@@ -231,7 +232,7 @@ async function loadRuntimeCompanyMasterEntryUncached(
   ]);
 
   const marketRow = marketResult.data as AllMarketCompanyRow | null;
-  const staticEntry = getCompanyMasterEntries().find((entry) => entry.ticker === ticker);
+  const staticEntry = marketRow ? null : getCompanyMaster(ticker);
   const fallback = marketRow
     ? fromAllMarketRow(marketRow)
     : staticEntry

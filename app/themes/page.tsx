@@ -4,7 +4,7 @@ import { industryThemeLabels } from "@/lib/industry-classifier";
 import { loadRuntimeCompanyMasterEntries } from "@/lib/company-master-runtime";
 import { seoThemeDescriptions, seoThemeIds } from "@/lib/seo-hubs";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 1800;
 
 export const metadata: Metadata = {
   title: "グロース市場のテーマ別企業一覧 | 決算探偵",

@@ -270,7 +270,7 @@ export default async function MarketCompanyDirectoryPage({ params }: PageProps) 
 
       <section className="relative z-10 mx-auto max-w-7xl px-4 py-10 sm:px-8 sm:py-16">
         <nav className="text-sm text-slate-400" aria-label="パンくず">
-          <Link href="/markets" className="hover:text-white">
+          <Link prefetch={false} href="/markets" className="hover:text-white">
             市場を選ぶ
           </Link>
           <span className="mx-2">/</span>
@@ -299,7 +299,7 @@ export default async function MarketCompanyDirectoryPage({ params }: PageProps) 
             {marketList.map((item) => {
               const active = item.slug === market.slug;
               return (
-                <Link
+                <Link prefetch={false}
                   key={item.slug}
                   href={`/companies/${item.slug}`}
                   aria-current={active ? "page" : undefined}
@@ -349,7 +349,7 @@ export default async function MarketCompanyDirectoryPage({ params }: PageProps) 
                 {rangeStart}社目から{rangeEnd}社目
               </h2>
             </div>
-            <Link
+            <Link prefetch={false}
               href={market.href}
               className="text-sm font-bold text-slate-300 hover:text-white"
             >
@@ -370,7 +370,7 @@ export default async function MarketCompanyDirectoryPage({ params }: PageProps) 
         >
           <div className="flex flex-wrap items-center justify-center gap-2">
             {pageNumber > 1 ? (
-              <Link
+              <Link prefetch={false}
                 href={pagePath(market.slug, pageNumber - 1)}
                 className="rounded-xl border border-white/10 bg-black/20 px-4 py-2 text-sm font-bold text-slate-200 hover:bg-white/10"
               >
@@ -385,7 +385,7 @@ export default async function MarketCompanyDirectoryPage({ params }: PageProps) 
               return (
                 <span key={number} className="contents">
                   {showGap ? <span className="px-1 text-slate-500">…</span> : null}
-                  <Link
+                  <Link prefetch={false}
                     href={pagePath(market.slug, number)}
                     aria-current={active ? "page" : undefined}
                     className={`min-w-10 rounded-xl border px-3 py-2 text-center text-sm font-black transition ${
@@ -401,7 +401,7 @@ export default async function MarketCompanyDirectoryPage({ params }: PageProps) 
             })}
 
             {pageNumber < totalPages ? (
-              <Link
+              <Link prefetch={false}
                 href={pagePath(market.slug, pageNumber + 1)}
                 className="rounded-xl border border-white/10 bg-black/20 px-4 py-2 text-sm font-bold text-slate-200 hover:bg-white/10"
               >
@@ -423,7 +423,7 @@ function CompanyCard({
   tone: (typeof toneClasses)[MarketSlug];
 }) {
   return (
-    <Link
+    <Link prefetch={false}
       href={`/company/${company.ticker}`}
       className={`group min-w-0 rounded-2xl border ${tone.border} bg-white/5 p-5 transition hover:-translate-y-0.5 hover:bg-white/10`}
     >

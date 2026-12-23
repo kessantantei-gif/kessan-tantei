@@ -138,7 +138,7 @@ function RankingUpgradeCard({ lockedCount }: { lockedCount: number }) {
           ))}
         </div>
 
-        <Link
+        <Link prefetch={false}
           href="/pricing"
           className="mt-7 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-yellow-400 px-6 py-3 text-sm font-black text-slate-950 transition hover:bg-yellow-300 active:scale-95 sm:w-auto sm:text-base"
         >
@@ -169,7 +169,7 @@ export default function RankingResults({ definition, rankings, isPro = false }: 
             <strong className="text-green-200">TOP3無料。</strong>
             4位以降の会社名・指標値・判定根拠はPro限定です。
           </div>
-          <Link
+          <Link prefetch={false}
             href="/pricing"
             className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full border border-green-300/40 px-4 py-2 text-xs font-black text-green-100 transition hover:bg-green-400/10 active:scale-95 sm:mt-0"
           >
@@ -186,7 +186,7 @@ export default function RankingResults({ definition, rankings, isPro = false }: 
           return (
             <li key={company.ticker}>
               <div className="grid gap-4 rounded-2xl border border-white/10 bg-white/5 p-4 transition hover:border-green-400/40 hover:bg-white/10 sm:p-5 lg:grid-cols-[72px_minmax(180px,1fr)_180px_minmax(220px,1.2fr)_150px] lg:items-center">
-                <Link href={`/company/${company.ticker}`} className="contents">
+                <Link prefetch={false} href={`/company/${company.ticker}`} className="contents">
                   <div className="flex items-center gap-3 lg:block">
                     <span className="text-xs font-bold text-slate-500 lg:hidden">順位</span>
                     <span className="text-3xl font-black text-slate-300">{rankIcon(index)}</span>

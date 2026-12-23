@@ -51,6 +51,9 @@ const loadCompanyLayoutContext = unstable_cache(
         .maybeSingle(),
     ]);
 
+    if (marketResult.error || disclosureResult.error) {
+      throw new Error("企業情報の取得失敗: " + ticker);
+    }
     return {
       master,
       market: marketResult.data,
@@ -198,7 +201,7 @@ export default async function CompanyLayout({ children, params }: Props) {
 
           <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
             {relatedLinks.map((item) => (
-              <Link
+              <Link prefetch={false}
                 key={`${item.kicker}-${item.href}`}
                 href={item.href}
                 data-pressable="true"

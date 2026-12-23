@@ -68,7 +68,7 @@ export default function RankingCard({
           <p className="mt-2 text-sm leading-6 text-slate-400">{description}</p>
         </div>
 
-        <Link
+        <Link prefetch={false}
           href={href}
           className="shrink-0 rounded-full border border-white/10 bg-black/20 px-3 py-2 text-xs font-bold text-slate-300 hover:border-green-400/40 hover:text-white"
         >
@@ -119,7 +119,7 @@ export default function RankingCard({
 
             if (company.locked) {
               return (
-                <Link
+                <Link prefetch={false}
                   key={`${company.ticker}-locked`}
                   href="/pricing"
                   className="grid grid-cols-[42px_1fr] gap-3 rounded-2xl border border-yellow-400/20 bg-yellow-500/10 p-4 transition hover:border-yellow-300/50 hover:bg-yellow-500/20 sm:grid-cols-[50px_1fr_130px]"
@@ -130,7 +130,7 @@ export default function RankingCard({
             }
 
             return (
-              <Link
+              <Link prefetch={false}
                 key={company.ticker}
                 href={`/company/${company.ticker}`}
                 className="grid grid-cols-[42px_1fr] gap-3 rounded-2xl border border-white/10 bg-black/20 p-4 transition hover:border-green-400/40 hover:bg-white/10 sm:grid-cols-[50px_1fr_130px]"

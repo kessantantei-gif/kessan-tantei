@@ -6,7 +6,11 @@ import { loadRuntimeCompanyMasterEntries } from "@/lib/company-master-runtime";
 import { seoThemeDescriptions, seoThemeIds } from "@/lib/seo-hubs";
 import { supabaseAdmin } from "@/lib/supabase";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 1800;
+
+export function generateStaticParams() {
+  return [];
+}
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://kessan-tantei.jp";
 
@@ -59,14 +63,15 @@ export default async function ThemeDetailPage({ params }: Props) {
   const themeEntries = entries.filter((entry) => entry.themeId === slug);
   const tickers = themeEntries.map((entry) => entry.ticker);
 
-  const { data } = tickers.length
+  const { data, error } = tickers.length
     ? await supabaseAdmin
         .from("company_analyses")
         .select("ticker, company_name, score, danger_score, risk_level, financials")
         .in("ticker", tickers)
         .neq("risk_level", "EXCLUDED")
         .limit(500)
-    : { data: [] };
+    : { data: [], error: null };
+  if (error) throw new Error("テーマ別企業取得失敗: " + error.message);
 
   const masterMap = new Map(themeEntries.map((entry) => [entry.ticker, entry]));
   const companies = ((data ?? []) as CompanyRow[]).sort(
@@ -97,7 +102,7 @@ export default async function ThemeDetailPage({ params }: Props) {
       />
       <div className="mx-auto max-w-7xl">
         <nav className="text-sm text-slate-500">
-          <Link href="/themes" className="hover:text-white">テーマ別一覧</Link>
+          <Link prefetch={false} href="/themes" className="hover:text-white">テーマ別一覧</Link>
           <span className="mx-2">/</span>
           <span>{label}</span>
         </nav>
@@ -108,8 +113,8 @@ export default async function ThemeDetailPage({ params }: Props) {
           <p className="mt-5 max-w-4xl leading-8 text-slate-300">{seoThemeDescriptions[slug]}</p>
           <div className="mt-6 flex flex-wrap gap-3 text-sm font-bold">
             <span className="rounded-full border border-white/10 bg-black/20 px-4 py-2">掲載 {companies.length}社</span>
-            <Link href="/ranking/score" className="rounded-full border border-green-300/20 bg-green-400/10 px-4 py-2 text-green-200">財務スコアランキング</Link>
-            <Link href="/ranking/revenue-growth" className="rounded-full border border-yellow-300/20 bg-yellow-400/10 px-4 py-2 text-yellow-200">売上成長率ランキング</Link>
+            <Link prefetch={false} href="/ranking/score" className="rounded-full border border-green-300/20 bg-green-400/10 px-4 py-2 text-green-200">財務スコアランキング</Link>
+            <Link prefetch={false} href="/ranking/revenue-growth" className="rounded-full border border-yellow-300/20 bg-yellow-400/10 px-4 py-2 text-yellow-200">売上成長率ランキング</Link>
           </div>
         </section>
 
@@ -122,7 +127,7 @@ export default async function ThemeDetailPage({ params }: Props) {
             {companies.map((company, index) => {
               const master = masterMap.get(company.ticker);
               return (
-                <Link
+                <Link prefetch={false}
                   key={company.ticker}
                   href={`/company/${company.ticker}`}
                   className="rounded-3xl border border-white/10 bg-white/5 p-5 transition hover:-translate-y-0.5 hover:border-cyan-300/40"
@@ -151,12 +156,12 @@ export default async function ThemeDetailPage({ params }: Props) {
         )}
 
         <section className="mt-10 grid gap-4 md:grid-cols-2">
-          <Link href="/features" className="rounded-3xl border border-yellow-300/20 bg-yellow-400/10 p-6">
+          <Link prefetch={false} href="/features" className="rounded-3xl border border-yellow-300/20 bg-yellow-400/10 p-6">
             <h2 className="text-xl font-black">財務特徴から企業を探す</h2>
             <p className="mt-3 text-sm leading-7 text-slate-300">高成長、営業CF、利益率改善、赤字成長、リスクなどの決算特徴から比較します。</p>
             <span className="mt-4 inline-flex font-black text-yellow-200">一覧を見る →</span>
           </Link>
-          <Link href="/ranking" className="rounded-3xl border border-green-300/20 bg-green-400/10 p-6">
+          <Link prefetch={false} href="/ranking" className="rounded-3xl border border-green-300/20 bg-green-400/10 p-6">
             <h2 className="text-xl font-black">全ランキングを見る</h2>
             <p className="mt-3 text-sm leading-7 text-slate-300">成長性、収益性、キャッシュ、安全性、リスクの各指標で全社を比較します。</p>
             <span className="mt-4 inline-flex font-black text-green-200">ランキングへ →</span>

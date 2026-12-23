@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { supabaseAdmin } from "@/lib/supabase";
 
-export const dynamic = "force-dynamic";
+export const revalidate = 300;
 
 export const metadata: Metadata = {
   title: "最新決算一覧｜日本株の決算発表・業績速報 | 決算探偵",
@@ -264,19 +264,19 @@ export default async function LatestEarningsPage() {
           </p>
 
           <div className="mt-6 flex flex-wrap gap-3 text-sm font-bold">
-            <Link
+            <Link prefetch={false}
               href="/ranking"
               className="rounded-full bg-green-400 px-4 py-2 text-slate-950 transition hover:bg-green-300"
             >
               財務ランキングを見る
             </Link>
-            <Link
+            <Link prefetch={false}
               href="/markets"
               className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-slate-200 transition hover:bg-white/10"
             >
               市場から探す
             </Link>
-            <Link
+            <Link prefetch={false}
               href="/updates"
               className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-slate-200 transition hover:bg-white/10"
             >
@@ -343,7 +343,7 @@ export default async function LatestEarningsPage() {
                     </div>
 
                     <h3 className="mt-4 text-xl font-black leading-snug sm:text-2xl">
-                      <Link
+                      <Link prefetch={false}
                         href={`/company/${row.ticker}`}
                         className="transition hover:text-cyan-200"
                       >
@@ -392,7 +392,7 @@ export default async function LatestEarningsPage() {
                     )}
 
                     <div className="mt-5 flex flex-wrap gap-3 text-sm font-black">
-                      <Link
+                      <Link prefetch={false}
                         href={`/company/${row.ticker}`}
                         className="rounded-full bg-cyan-300 px-4 py-2 text-slate-950 transition hover:bg-cyan-200"
                       >

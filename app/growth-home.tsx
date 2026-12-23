@@ -1,3 +1,4 @@
+import { compactLandingRow } from "@/lib/landing-financials";
 import Link from "next/link";
 import { unstable_cache } from "next/cache";
 import { supabaseAdmin } from "@/lib/supabase";
@@ -90,14 +91,14 @@ async function loadCompaniesUncached() {
         .range(from, to)
   );
 
-  return companies.filter(isActiveCompany);
+  return companies.filter(isActiveCompany).map(compactLandingRow);
 }
 
 // Cache the same public market dataset across visitors. Never include auth,
 // account plan, or user-specific search history in these shared cache entries.
 const loadCompanies = unstable_cache(
   loadCompaniesUncached,
-  ["growth-home-companies-v1"],
+  ["growth-home-companies-v2"],
   { revalidate: 900 }
 );
 
@@ -123,8 +124,7 @@ async function loadNewsUncached(growthTickers: string[]) {
         .limit(3);
 
       if (error) {
-        console.error("グロースニュース取得失敗", error);
-        return [];
+        throw new Error("グロースニュース取得失敗: " + error.message);
       }
 
       return (data ?? []) as NewsItem[];
@@ -144,20 +144,18 @@ async function loadNewsUncached(growthTickers: string[]) {
 // Only news content is shared and refreshed more often than financials.
 // User-specific Pro visibility remains evaluated on *every* request.
 const loadGrowthHomeNews = unstable_cache(
-  async () => {
-    const companies = await loadCompanies();
-    return loadNewsUncached(companies.map((company) => company.ticker));
-  },
-  ["growth-home-news-v1"],
+  loadNewsUncached,
+  ["growth-home-news-v2"],
   { revalidate: 300 }
 );
 
-export default async function HomePage() {
-  const [companies, news, isPro] = await Promise.all([
+export default async function HomePage({ publicOnly = false }: { publicOnly?: boolean }) {
+  const [companies, isPro] = await Promise.all([
     loadCompanies(),
-    loadGrowthHomeNews(),
-    isProUser(),
+    publicOnly ? false : isProUser(),
   ]);
+
+  const news = await loadGrowthHomeNews(companies.map((row) => row.ticker));
 
   const searchCompanies = companies.map((company) => ({
     ticker: company.ticker,
@@ -282,13 +280,13 @@ export default async function HomePage() {
           </p>
 
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link
+            <Link prefetch={false}
               href="/ranking"
               className="inline-flex items-center rounded-2xl bg-green-400 px-5 py-3 font-black text-slate-950 transition hover:bg-green-300"
             >
               決算ランキング →
             </Link>
-            <Link
+            <Link prefetch={false}
               href="/about-growth"
               className="inline-flex items-center rounded-2xl border border-white/10 bg-black/20 px-5 py-3 font-bold text-slate-300 transition hover:border-white/20 hover:text-white"
             >
@@ -329,7 +327,7 @@ export default async function HomePage() {
                 取得済みの最新決算を固定条件で3方向に抽出しています。
               </p>
             </div>
-            <Link
+            <Link prefetch={false}
               href="/ranking"
               className="text-sm font-bold text-yellow-200 hover:text-yellow-100"
             >
@@ -361,7 +359,7 @@ export default async function HomePage() {
                     </p>
                   ) : (
                     group.companies.map((company, index) => (
-                      <Link
+                      <Link prefetch={false}
                         key={company.ticker}
                         href={`/company/${company.ticker}`}
                         className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/20 p-3 text-sm transition hover:bg-white/10"
@@ -383,7 +381,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <Link
+        <Link prefetch={false}
           href="/ranking"
           className="group mt-6 block rounded-3xl border border-green-400/20 bg-gradient-to-br from-green-500/15 to-cyan-500/5 p-6 backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-green-300/50 sm:p-8"
         >
@@ -465,7 +463,7 @@ export default async function HomePage() {
 
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {proRankingLinks.map((item) => (
-              <Link
+              <Link prefetch={false}
                 key={item.href}
                 href={item.href}
                 className="rounded-2xl border border-yellow-300/20 bg-black/20 p-4 transition hover:-translate-y-0.5 hover:bg-yellow-400/10"
@@ -482,7 +480,7 @@ export default async function HomePage() {
           </div>
 
           {!isPro ? (
-            <Link
+            <Link prefetch={false}
               href="/pricing"
               className="mt-5 inline-flex min-h-11 items-center justify-center rounded-full bg-yellow-400 px-5 py-2.5 text-sm font-black text-slate-950 hover:bg-yellow-300"
             >
@@ -496,7 +494,7 @@ export default async function HomePage() {
           <p className="mt-3 leading-8 text-slate-300">
             ランキング4位以降、警戒シグナルのスコア影響、詳細判定、比較可能な決算変化を確認できます。
           </p>
-          <Link
+          <Link prefetch={false}
             href="/pricing"
             className="mt-5 inline-flex rounded-2xl bg-yellow-400 px-5 py-3 font-black text-slate-950 hover:bg-yellow-300"
           >
@@ -514,7 +512,7 @@ export default async function HomePage() {
                 グロースニュース
               </h2>
             </div>
-            <Link
+            <Link prefetch={false}
               href="/news"
               className="text-sm font-bold text-cyan-300 hover:text-cyan-200"
             >
